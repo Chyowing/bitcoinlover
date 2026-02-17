@@ -1,0 +1,1759 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>亚马逊管理仪表盘</title>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: #f5f6fa;
+            overflow-x: hidden;
+        }
+
+        .app-container {
+            display: flex;
+            min-height: 100vh;
+        }
+
+        /* 侧边栏 */
+        .sidebar {
+            width: 240px;
+            background: linear-gradient(180deg, #2c2d44 0%, #1a1b2e 100%);
+            color: #fff;
+            position: fixed;
+            height: 100vh;
+            overflow-y: auto;
+            box-shadow: 4px 0 12px rgba(0,0,0,0.1);
+            z-index: 100;
+        }
+
+        .sidebar::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .sidebar::-webkit-scrollbar-thumb {
+            background: rgba(255,255,255,0.2);
+            border-radius: 3px;
+        }
+
+        .logo {
+            padding: 24px 20px;
+            font-size: 20px;
+            font-weight: 700;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .logo-icon {
+            width: 32px;
+            height: 32px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+        }
+
+        .menu-section {
+            margin-top: 8px;
+        }
+
+        .menu-item {
+            padding: 12px 20px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 14px;
+            position: relative;
+        }
+
+        .menu-item:hover {
+            background: rgba(255,255,255,0.08);
+            padding-left: 24px;
+        }
+
+        .menu-item.active {
+            background: linear-gradient(90deg, rgba(102,126,234,0.2) 0%, transparent 100%);
+            border-left: 3px solid #667eea;
+            padding-left: 17px;
+        }
+
+        .menu-icon {
+            font-size: 16px;
+            width: 20px;
+            text-align: center;
+        }
+
+        .submenu {
+            background: rgba(0,0,0,0.2);
+            margin: 4px 0;
+        }
+
+        .submenu-item {
+            padding: 10px 20px 10px 52px;
+            font-size: 13px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            color: rgba(255,255,255,0.7);
+        }
+
+        .submenu-item:hover {
+            background: rgba(255,255,255,0.05);
+            color: #fff;
+        }
+
+        /* 主内容区 */
+        .main-content {
+            margin-left: 240px;
+            flex: 1;
+            padding: 0;
+        }
+
+        /* 顶部栏 */
+        .top-bar {
+            background: #fff;
+            padding: 16px 32px;
+            border-bottom: 1px solid #e5e7eb;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            z-index: 90;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+        }
+
+        .top-bar-left {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .top-bar-right {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            font-size: 13px;
+            color: #6b7280;
+        }
+
+        .store-selector {
+            padding: 8px 16px;
+            border: 1px solid #e5e7eb;
+            border-radius: 8px;
+            background: #fff;
+            cursor: pointer;
+            font-size: 14px;
+        }
+
+        /* 内容区域 */
+        .content {
+            padding: 24px 32px;
+        }
+
+        /* 日期选择器 */
+        .date-controls {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 24px;
+            flex-wrap: wrap;
+        }
+
+        .date-btn {
+            padding: 8px 20px;
+            border: 1px solid #e5e7eb;
+            background: #fff;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.2s;
+            font-family: 'Noto Sans SC', sans-serif;
+        }
+
+        .date-btn:hover {
+            border-color: #667eea;
+            color: #667eea;
+        }
+
+        .date-btn.active {
+            background: #667eea;
+            color: #fff;
+            border-color: #667eea;
+        }
+
+        /* 统计卡片 */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 20px;
+            margin-bottom: 32px;
+        }
+
+        .stat-card {
+            background: #fff;
+            padding: 24px;
+            border-radius: 12px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .stat-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 8px 16px rgba(0,0,0,0.12);
+        }
+
+        .stat-card:hover::before {
+            opacity: 1;
+        }
+
+        .stat-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 16px;
+        }
+
+        .stat-title {
+            font-size: 14px;
+            color: #6b7280;
+            font-weight: 500;
+        }
+
+        .stat-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+        }
+
+        .stat-value {
+            font-size: 32px;
+            font-weight: 700;
+            color: #1f2937;
+            margin-bottom: 8px;
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .stat-compare {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+        }
+
+        .compare-badge {
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .compare-badge.up {
+            background: #d1fae5;
+            color: #065f46;
+        }
+
+        .compare-badge.down {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+
+        .compare-badge.neutral {
+            background: #f3f4f6;
+            color: #6b7280;
+        }
+
+        /* 图表区域 */
+        .charts-section {
+            background: #fff;
+            padding: 24px;
+            border-radius: 12px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+            margin-bottom: 24px;
+        }
+
+        .chart-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 16px;
+            border-bottom: 1px solid #f3f4f6;
+        }
+
+        .chart-title {
+            font-size: 18px;
+            font-weight: 600;
+            color: #1f2937;
+        }
+
+        .chart-tabs {
+            display: flex;
+            gap: 8px;
+        }
+
+        .chart-tab {
+            padding: 6px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 13px;
+            transition: all 0.2s;
+            background: #f9fafb;
+            color: #6b7280;
+        }
+
+        .chart-tab.active {
+            background: #667eea;
+            color: #fff;
+        }
+
+        /* 库存预警 */
+        .inventory-alerts {
+            background: #fff;
+            padding: 24px;
+            border-radius: 12px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+        }
+
+        .alert-item {
+            padding: 16px;
+            border-left: 4px solid;
+            margin-bottom: 12px;
+            border-radius: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: all 0.2s;
+        }
+
+        .alert-item:hover {
+            transform: translateX(4px);
+        }
+
+        .alert-item.critical {
+            background: #fef2f2;
+            border-color: #dc2626;
+        }
+
+        .alert-item.warning {
+            background: #fffbeb;
+            border-color: #f59e0b;
+        }
+
+        .alert-item.normal {
+            background: #f0fdf4;
+            border-color: #16a34a;
+        }
+
+        .alert-content {
+            flex: 1;
+        }
+
+        .alert-title {
+            font-weight: 600;
+            margin-bottom: 4px;
+            font-size: 14px;
+        }
+
+        .alert-subtitle {
+            font-size: 13px;
+            color: #6b7280;
+        }
+
+        .alert-stock {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 18px;
+            font-weight: 700;
+        }
+
+        .alert-item.critical .alert-stock {
+            color: #dc2626;
+        }
+
+        .alert-item.warning .alert-stock {
+            color: #f59e0b;
+        }
+
+        .alert-item.normal .alert-stock {
+            color: #16a34a;
+        }
+
+        /* 响应式 */
+        @media (max-width: 768px) {
+            .sidebar {
+                transform: translateX(-100%);
+                transition: transform 0.3s;
+            }
+
+            .sidebar.mobile-open {
+                transform: translateX(0);
+            }
+
+            .main-content {
+                margin-left: 0;
+            }
+
+            .stats-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .content {
+                padding: 16px;
+            }
+
+            .top-bar {
+                padding: 12px 16px;
+            }
+        }
+
+        /* 加载动画 */
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .stat-card {
+            animation: fadeInUp 0.5s ease-out;
+        }
+
+        .stat-card:nth-child(1) { animation-delay: 0.1s; }
+        .stat-card:nth-child(2) { animation-delay: 0.2s; }
+        .stat-card:nth-child(3) { animation-delay: 0.3s; }
+        .stat-card:nth-child(4) { animation-delay: 0.4s; }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // 菜单配置
+        const menuConfig = [
+            {
+                id: 'dashboard',
+                name: '总览',
+                icon: '📊',
+                active: true
+            },
+            {
+                id: 'sales',
+                name: '销售',
+                icon: '💰',
+                submenu: [
+                    { id: 'product-report', name: '产品报表' },
+                    { id: 'store-report', name: '店铺报表' },
+                    { id: 'order-management', name: '订单管理' },
+                    { id: 'product-management', name: '产品管理' },
+                    { id: 'inventory-management', name: '库存管理' },
+                    { id: 'target-management', name: '目标管理' }
+                ]
+            },
+            {
+                id: 'advertising',
+                name: '广告',
+                icon: '📢',
+                submenu: [
+                    { id: 'ad-management', name: '广告管理' },
+                    { id: 'ad-report', name: '广告报表' },
+                    { id: 'budget-control', name: '预算控制' },
+                    { id: 'schedule', name: '定时开关' },
+                    { id: 'bid-price', name: '分时竞价' }
+                ]
+            },
+            {
+                id: 'procurement',
+                name: '采购',
+                icon: '📦',
+                submenu: [
+                    { id: 'local-products', name: '本地商品' },
+                    { id: 'suppliers', name: '供应商' },
+                    { id: 'procurement-plan', name: '采购计划' },
+                    { id: 'purchase-orders', name: '采购单' },
+                    { id: 'payment-requests', name: '付款申请' },
+                    { id: 'supplier-settlement', name: '供应商结算' }
+                ]
+            },
+            {
+                id: 'warehouse',
+                name: '仓库',
+                icon: '🏭',
+                submenu: [
+                    { id: 'inventory-list', name: '仓库列表' },
+                    { id: 'inventory-details', name: '库存明细' },
+                    { id: 'inbound-orders', name: '入库单' },
+                    { id: 'outbound-orders', name: '出库单' },
+                    { id: 'processing-orders', name: '加工单' },
+                    { id: 'transfer-orders', name: '调拨单' },
+                    { id: 'adjustment-orders', name: '调整单' },
+                    { id: 'inventory-flow', name: '库存流水' },
+                    { id: 'warehouse-settings', name: '仓库设置' }
+                ]
+            },
+            {
+                id: 'logistics',
+                name: '物流',
+                icon: '🚚',
+                submenu: [
+                    { id: 'logistics-address', name: '物流地址' },
+                    { id: 'first-mile', name: '头程物流' }
+                ]
+            },
+            {
+                id: 'customer-service',
+                name: '客服',
+                icon: '💬',
+                submenu: [
+                    { id: 'customer-messages', name: '客户消息' },
+                    { id: 'auto-invite', name: '自动邀评' },
+                    { id: 'store-feedback', name: '店铺反馈' },
+                    { id: 'invoice-management', name: '发票管理' },
+                    { id: 'store-performance', name: '店铺绩效' }
+                ]
+            },
+            {
+                id: 'finance',
+                name: '财务',
+                icon: '💵',
+                submenu: [
+                    { id: 'profit-report', name: '利润报表' },
+                    { id: 'transaction-details', name: '交易明细' },
+                    { id: 'refund-records', name: '回款记录' },
+                    { id: 'expense-management', name: '费用管理' },
+                    { id: 'cost-management', name: '成本管理' }
+                ]
+            },
+            {
+                id: 'tools',
+                name: '工具',
+                icon: '🔧',
+                submenu: [
+                    { id: 'follow-sell', name: '跟卖监控' },
+                    { id: 'smart-pricing', name: '智能调价' },
+                    { id: 'scheduled-follow', name: '定时跟卖' },
+                    { id: 'roi-calculator', name: 'ROI试算' },
+                    { id: 'ai-assistant', name: 'AI助手' }
+                ]
+            },
+            {
+                id: 'reports',
+                name: '报表',
+                icon: '📈',
+                submenu: [
+                    { id: 'export-reports', name: '导出报表' },
+                    { id: 'business-reports', name: '业务报告' },
+                    { id: 'fba-returns', name: 'FBA退货报告' }
+                ]
+            },
+            {
+                id: 'settings',
+                name: '设置',
+                icon: '⚙️',
+                submenu: [
+                    { id: 'basic-info', name: '基本信息' },
+                    { id: 'store-management', name: '店铺管理' }
+                ]
+            }
+        ];
+
+        // 模拟数据
+        const mockData = {
+            today: {
+                orders: 156,
+                sales: 23480.50,
+                adSpend: 3420.80,
+                profit: 8956.30
+            },
+            yesterday: {
+                orders: 142,
+                sales: 21340.20,
+                adSpend: 3180.50,
+                profit: 8234.10
+            },
+            inventoryAlerts: [
+                { id: 1, sku: 'ABC-001', name: '无线蓝牙耳机', stock: 5, threshold: 20, status: 'critical' },
+                { id: 2, sku: 'DEF-002', name: '智能手表', stock: 15, threshold: 30, status: 'warning' },
+                { id: 3, sku: 'GHI-003', name: 'USB充电线', stock: 8, threshold: 25, status: 'critical' },
+                { id: 4, sku: 'JKL-004', name: '手机支架', stock: 45, threshold: 40, status: 'normal' }
+            ]
+        };
+
+        // ===== 订单管理组件 =====
+        function OrderManagement() {
+            const [orders, setOrders] = useState([
+                { id: 'ORD-001', date: '2026-02-01', customer: 'John Smith', amount: 159.99, status: '已发货', tracking: 'TRK123456' },
+                { id: 'ORD-002', date: '2026-02-01', customer: 'Emma Wilson', amount: 89.50, status: '处理中', tracking: '-' },
+                { id: 'ORD-003', date: '2026-02-01', customer: 'Michael Brown', amount: 299.99, status: '已完成', tracking: 'TRK789012' },
+                { id: 'ORD-004', date: '2026-01-31', customer: 'Sarah Davis', amount: 45.00, status: '已发货', tracking: 'TRK345678' },
+            ]);
+
+            return (
+                <div className="content">
+                    <div style={{ marginBottom: '24px' }}>
+                        <h2 style={{ fontSize: '24px', fontWeight: '700', marginBottom: '8px' }}>订单管理</h2>
+                        <p style={{ color: '#6b7280' }}>查看和管理所有订单</p>
+                    </div>
+                    
+                    <div style={{ background: '#fff', borderRadius: '12px', padding: '24px', boxShadow: '0 1px 3px rgba(0,0,0,0.08)' }}>
+                        <div style={{ marginBottom: '20px', display: 'flex', gap: '12px' }}>
+                            <input 
+                                type="text" 
+                                placeholder="搜索订单号、客户名称..."
+                                style={{
+                                    flex: 1,
+                                    padding: '10px 16px',
+                                    border: '1px solid #e5e7eb',
+                                    borderRadius: '8px',
+                                    fontSize: '14px'
+                                }}
+                            />
+                            <select style={{
+                                padding: '10px 16px',
+                                border: '1px solid #e5e7eb',
+                                borderRadius: '8px',
+                                fontSize: '14px'
+                            }}>
+                                <option>所有状态</option>
+                                <option>待处理</option>
+                                <option>处理中</option>
+                                <option>已发货</option>
+                                <option>已完成</option>
+                            </select>
+                        </div>
+
+                        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                            <thead>
+                                <tr style={{ borderBottom: '2px solid #f3f4f6' }}>
+                                    <th style={{ padding: '12px', textAlign: 'left', fontSize: '13px', fontWeight: '600', color: '#6b7280' }}>订单号</th>
+                                    <th style={{ padding: '12px', textAlign: 'left', fontSize: '13px', fontWeight: '600', color: '#6b7280' }}>日期</th>
+                                    <th style={{ padding: '12px', textAlign: 'left', fontSize: '13px', fontWeight: '600', color: '#6b7280' }}>客户</th>
+                                    <th style={{ padding: '12px', textAlign: 'left', fontSize: '13px', fontWeight: '600', color: '#6b7280' }}>金额</th>
+                                    <th style={{ padding: '12px', textAlign: 'left', fontSize: '13px', fontWeight: '600', color: '#6b7280' }}>状态</th>
+                                    <th style={{ padding: '12px', textAlign: 'left', fontSize: '13px', fontWeight: '600', color: '#6b7280' }}>物流单号</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {orders.map(order => (
+                                    <tr key={order.id} style={{ borderBottom: '1px solid #f3f4f6' }}>
+                                        <td style={{ padding: '16px 12px', fontSize: '14px', fontWeight: '600', color: '#667eea' }}>{order.id}</td>
+                                        <td style={{ padding: '16px 12px', fontSize: '14px' }}>{order.date}</td>
+                                        <td style={{ padding: '16px 12px', fontSize: '14px' }}>{order.customer}</td>
+                                        <td style={{ padding: '16px 12px', fontSize: '14px', fontFamily: 'JetBrains Mono, monospace', fontWeight: '600' }}>${order.amount}</td>
+                                        <td style={{ padding: '16px 12px' }}>
+                                            <span style={{
+                                                padding: '4px 12px',
+                                                borderRadius: '6px',
+                                                fontSize: '12px',
+                                                fontWeight: '600',
+                                                background: order.status === '已完成' ? '#d1fae5' : order.status === '已发货' ? '#dbeafe' : '#fef3c7',
+                                                color: order.status === '已完成' ? '#065f46' : order.status === '已发货' ? '#1e40af' : '#92400e'
+                                            }}>
+                                                {order.status}
+                                            </span>
+                                        </td>
+                                        <td style={{ padding: '16px 12px', fontSize: '14px', fontFamily: 'JetBrains Mono, monospace' }}>{order.tracking}</td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            );
+        }
+
+        // ===== AI生成Listing组件 =====
+        function AIListingGenerator() {
+            const [productName, setProductName] = useState('');
+            const [keywords, setKeywords] = useState('');
+            const [features, setFeatures] = useState('');
+            const [result, setResult] = useState(null);
+            const [loading, setLoading] = useState(false);
+
+            const generateListing = () => {
+                setLoading(true);
+                // 模拟AI生成（实际使用时调用OpenAI API）
+                setTimeout(() => {
+                    setResult({
+                        title: `${productName} - Premium Quality | Fast Shipping | ${keywords.split(',')[0]}`,
+                        bullets: [
+                            `✅ ${features.split(',')[0] || '高品质材料'} - 经久耐用，值得信赖`,
+                            `✅ ${features.split(',')[1] || '人性化设计'} - 使用便捷，体验升级`,
+                            `✅ 多功能应用 - 适合各种场景使用`,
+                            `✅ 售后保障 - 30天无理由退换，让您购物无忧`,
+                            `✅ 快速配送 - Prime会员次日达，非会员3-5天送达`
+                        ],
+                        description: `感谢您选择我们的${productName}！\n\n这款产品专为追求品质的您设计，采用${features.split(',')[0] || '优质材料'}制作，确保长久使用。无论是${keywords.split(',')[0] || '日常使用'}还是专业需求，都能完美满足。\n\n主要特点：\n${features.split(',').map((f, i) => `${i + 1}. ${f.trim()}`).join('\n')}\n\n我们承诺提供最优质的产品和服务，如有任何问题请随时联系我们的客服团队！`,
+                        searchTerms: keywords.split(',').map(k => k.trim()).join(', ')
+                    });
+                    setLoading(false);
+                }, 1500);
+            };
+
+            return (
+                <div className="content">
+                    <div style={{ marginBottom: '24px' }}>
+                        <h2 style={{ fontSize: '24px', fontWeight: '700', marginBottom: '8px' }}>AI生成Listing</h2>
+                        <p style={{ color: '#6b7280' }}>输入产品信息，AI帮你生成专业的亚马逊Listing</p>
+                    </div>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '24px' }}>
+                        {/* 输入区域 */}
+                        <div style={{ background: '#fff', borderRadius: '12px', padding: '24px', boxShadow: '0 1px 3px rgba(0,0,0,0.08)' }}>
+                            <h3 style={{ fontSize: '16px', fontWeight: '600', marginBottom: '20px' }}>产品信息</h3>
+                            
+                            <div style={{ marginBottom: '16px' }}>
+                                <label style={{ display: 'block', fontSize: '14px', fontWeight: '500', marginBottom: '8px' }}>产品名称</label>
+                                <input 
+                                    type="text"
+                                    value={productName}
+                                    onChange={(e) => setProductName(e.target.value)}
+                                    placeholder="例如: 无线蓝牙耳机"
+                                    style={{
+                                        width: '100%',
+                                        padding: '10px 16px',
+                                        border: '1px solid #e5e7eb',
+                                        borderRadius: '8px',
+                                        fontSize: '14px'
+                                    }}
+                                />
+                            </div>
+
+                            <div style={{ marginBottom: '16px' }}>
+                                <label style={{ display: 'block', fontSize: '14px', fontWeight: '500', marginBottom: '8px' }}>关键词（逗号分隔）</label>
+                                <input 
+                                    type="text"
+                                    value={keywords}
+                                    onChange={(e) => setKeywords(e.target.value)}
+                                    placeholder="例如: 蓝牙耳机, 无线耳机, 降噪耳机"
+                                    style={{
+                                        width: '100%',
+                                        padding: '10px 16px',
+                                        border: '1px solid #e5e7eb',
+                                        borderRadius: '8px',
+                                        fontSize: '14px'
+                                    }}
+                                />
+                            </div>
+
+                            <div style={{ marginBottom: '20px' }}>
+                                <label style={{ display: 'block', fontSize: '14px', fontWeight: '500', marginBottom: '8px' }}>产品卖点（逗号分隔）</label>
+                                <textarea 
+                                    value={features}
+                                    onChange={(e) => setFeatures(e.target.value)}
+                                    placeholder="例如: 主动降噪, 30小时续航, 舒适佩戴"
+                                    rows="4"
+                                    style={{
+                                        width: '100%',
+                                        padding: '10px 16px',
+                                        border: '1px solid #e5e7eb',
+                                        borderRadius: '8px',
+                                        fontSize: '14px',
+                                        resize: 'vertical'
+                                    }}
+                                />
+                            </div>
+
+                            <button
+                                onClick={generateListing}
+                                disabled={!productName || loading}
+                                style={{
+                                    width: '100%',
+                                    padding: '12px',
+                                    background: loading ? '#9ca3af' : 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                                    color: '#fff',
+                                    border: 'none',
+                                    borderRadius: '8px',
+                                    fontSize: '16px',
+                                    fontWeight: '600',
+                                    cursor: loading ? 'not-allowed' : 'pointer',
+                                    transition: 'all 0.3s'
+                                }}
+                            >
+                                {loading ? '生成中...' : '🤖 AI生成Listing'}
+                            </button>
+                        </div>
+
+                        {/* 结果区域 */}
+                        <div style={{ background: '#fff', borderRadius: '12px', padding: '24px', boxShadow: '0 1px 3px rgba(0,0,0,0.08)' }}>
+                            <h3 style={{ fontSize: '16px', fontWeight: '600', marginBottom: '20px' }}>生成结果</h3>
+                            
+                            {!result ? (
+                                <div style={{ textAlign: 'center', padding: '60px 20px', color: '#9ca3af' }}>
+                                    <div style={{ fontSize: '48px', marginBottom: '16px' }}>📝</div>
+                                    <p>填写左侧信息，点击生成按钮</p>
+                                </div>
+                            ) : (
+                                <div>
+                                    <div style={{ marginBottom: '20px' }}>
+                                        <label style={{ display: 'block', fontSize: '13px', fontWeight: '600', color: '#6b7280', marginBottom: '8px' }}>标题</label>
+                                        <div style={{ padding: '12px', background: '#f9fafb', borderRadius: '6px', fontSize: '14px', lineHeight: '1.6' }}>
+                                            {result.title}
+                                        </div>
+                                    </div>
+
+                                    <div style={{ marginBottom: '20px' }}>
+                                        <label style={{ display: 'block', fontSize: '13px', fontWeight: '600', color: '#6b7280', marginBottom: '8px' }}>五点描述</label>
+                                        <div style={{ padding: '12px', background: '#f9fafb', borderRadius: '6px', fontSize: '14px', lineHeight: '1.8' }}>
+                                            {result.bullets.map((bullet, i) => (
+                                                <div key={i} style={{ marginBottom: '8px' }}>{bullet}</div>
+                                            ))}
+                                        </div>
+                                    </div>
+
+                                    <div style={{ marginBottom: '20px' }}>
+                                        <label style={{ display: 'block', fontSize: '13px', fontWeight: '600', color: '#6b7280', marginBottom: '8px' }}>产品描述</label>
+                                        <div style={{ padding: '12px', background: '#f9fafb', borderRadius: '6px', fontSize: '14px', lineHeight: '1.8', whiteSpace: 'pre-wrap' }}>
+                                            {result.description}
+                                        </div>
+                                    </div>
+
+                                    <div>
+                                        <label style={{ display: 'block', fontSize: '13px', fontWeight: '600', color: '#6b7280', marginBottom: '8px' }}>搜索关键词</label>
+                                        <div style={{ padding: '12px', background: '#f9fafb', borderRadius: '6px', fontSize: '14px' }}>
+                                            {result.searchTerms}
+                                        </div>
+                                    </div>
+
+                                    <button
+                                        style={{
+                                            width: '100%',
+                                            marginTop: '20px',
+                                            padding: '10px',
+                                            background: '#fff',
+                                            color: '#667eea',
+                                            border: '2px solid #667eea',
+                                            borderRadius: '8px',
+                                            fontSize: '14px',
+                                            fontWeight: '600',
+                                            cursor: 'pointer'
+                                        }}
+                                    >
+                                        📋 复制全部内容
+                                    </button>
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        // ===== 库存管理组件 =====
+        function InventoryManagement() {
+            const inventory = [
+                { id: 1, sku: 'ABC-001', name: '无线蓝牙耳机', stock: 5, fba: 120, threshold: 20, status: 'critical', sales30d: 45 },
+                { id: 2, sku: 'DEF-002', name: '智能手表', stock: 15, fba: 85, threshold: 30, status: 'warning', sales30d: 38 },
+                { id: 3, sku: 'GHI-003', name: 'USB充电线', stock: 8, fba: 200, threshold: 25, status: 'critical', sales30d: 52 },
+                { id: 4, sku: 'JKL-004', name: '手机支架', stock: 45, fba: 150, threshold: 40, status: 'normal', sales30d: 28 },
+                { id: 5, sku: 'MNO-005', name: '无线充电器', stock: 22, fba: 95, threshold: 35, status: 'warning', sales30d: 33 },
+            ];
+
+            return (
+                <div className="content">
+                    <div style={{ marginBottom: '24px' }}>
+                        <h2 style={{ fontSize: '24px', fontWeight: '700', marginBottom: '8px' }}>库存管理</h2>
+                        <p style={{ color: '#6b7280' }}>实时监控库存，避免断货</p>
+                    </div>
+
+                    <div style={{ background: '#fff', borderRadius: '12px', padding: '24px', boxShadow: '0 1px 3px rgba(0,0,0,0.08)' }}>
+                        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                            <thead>
+                                <tr style={{ borderBottom: '2px solid #f3f4f6' }}>
+                                    <th style={{ padding: '12px', textAlign: 'left', fontSize: '13px', fontWeight: '600', color: '#6b7280' }}>SKU</th>
+                                    <th style={{ padding: '12px', textAlign: 'left', fontSize: '13px', fontWeight: '600', color: '#6b7280' }}>产品名称</th>
+                                    <th style={{ padding: '12px', textAlign: 'left', fontSize: '13px', fontWeight: '600', color: '#6b7280' }}>本地库存</th>
+                                    <th style={{ padding: '12px', textAlign: 'left', fontSize: '13px', fontWeight: '600', color: '#6b7280' }}>FBA库存</th>
+                                    <th style={{ padding: '12px', textAlign: 'left', fontSize: '13px', fontWeight: '600', color: '#6b7280' }}>30天销量</th>
+                                    <th style={{ padding: '12px', textAlign: 'left', fontSize: '13px', fontWeight: '600', color: '#6b7280' }}>预警阈值</th>
+                                    <th style={{ padding: '12px', textAlign: 'left', fontSize: '13px', fontWeight: '600', color: '#6b7280' }}>状态</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {inventory.map(item => (
+                                    <tr key={item.id} style={{ borderBottom: '1px solid #f3f4f6' }}>
+                                        <td style={{ padding: '16px 12px', fontSize: '14px', fontFamily: 'JetBrains Mono, monospace', fontWeight: '600' }}>{item.sku}</td>
+                                        <td style={{ padding: '16px 12px', fontSize: '14px' }}>{item.name}</td>
+                                        <td style={{ padding: '16px 12px', fontSize: '16px', fontFamily: 'JetBrains Mono, monospace', fontWeight: '700', color: item.status === 'critical' ? '#dc2626' : item.status === 'warning' ? '#f59e0b' : '#16a34a' }}>{item.stock}</td>
+                                        <td style={{ padding: '16px 12px', fontSize: '14px', fontFamily: 'JetBrains Mono, monospace' }}>{item.fba}</td>
+                                        <td style={{ padding: '16px 12px', fontSize: '14px', fontFamily: 'JetBrains Mono, monospace' }}>{item.sales30d}</td>
+                                        <td style={{ padding: '16px 12px', fontSize: '14px', fontFamily: 'JetBrains Mono, monospace' }}>{item.threshold}</td>
+                                        <td style={{ padding: '16px 12px' }}>
+                                            <span style={{
+                                                padding: '4px 12px',
+                                                borderRadius: '6px',
+                                                fontSize: '12px',
+                                                fontWeight: '600',
+                                                background: item.status === 'critical' ? '#fee2e2' : item.status === 'warning' ? '#fef3c7' : '#d1fae5',
+                                                color: item.status === 'critical' ? '#991b1b' : item.status === 'warning' ? '#92400e' : '#065f46'
+                                            }}>
+                                                {item.status === 'critical' ? '🔴 紧急' : item.status === 'warning' ? '🟡 警告' : '🟢 正常'}
+                                            </span>
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            );
+        }
+
+        // ===== 供应商管理组件 =====
+        function SupplierManagement() {
+            const suppliers = [
+                { id: 1, name: '深圳XX电子有限公司', contact: '张经理', phone: '+86 138-0000-0000', email: 'zhang@example.com', products: '蓝牙耳机、智能手表', rating: 5 },
+                { id: 2, name: '东莞YY科技', contact: '李小姐', phone: '+86 139-0000-0000', email: 'li@example.com', products: '充电线、数据线', rating: 4 },
+                { id: 3, name: '广州ZZ贸易', contact: '王先生', phone: '+86 137-0000-0000', email: 'wang@example.com', products: '手机配件', rating: 5 },
+            ];
+
+            return (
+                <div className="content">
+                    <div style={{ marginBottom: '24px' }}>
+                        <h2 style={{ fontSize: '24px', fontWeight: '700', marginBottom: '8px' }}>供应商管理</h2>
+                        <p style={{ color: '#6b7280' }}>管理供应商信息和联系方式</p>
+                    </div>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(350px, 1fr))', gap: '20px' }}>
+                        {suppliers.map(supplier => (
+                            <div key={supplier.id} style={{ 
+                                background: '#fff', 
+                                borderRadius: '12px', 
+                                padding: '24px', 
+                                boxShadow: '0 1px 3px rgba(0,0,0,0.08)',
+                                transition: 'all 0.3s'
+                            }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'start', marginBottom: '16px' }}>
+                                    <h3 style={{ fontSize: '16px', fontWeight: '700' }}>{supplier.name}</h3>
+                                    <div style={{ color: '#fbbf24', fontSize: '14px' }}>
+                                        {'⭐'.repeat(supplier.rating)}
+                                    </div>
+                                </div>
+
+                                <div style={{ marginBottom: '12px' }}>
+                                    <div style={{ fontSize: '13px', color: '#6b7280', marginBottom: '4px' }}>联系人</div>
+                                    <div style={{ fontSize: '14px', fontWeight: '500' }}>{supplier.contact}</div>
+                                </div>
+
+                                <div style={{ marginBottom: '12px' }}>
+                                    <div style={{ fontSize: '13px', color: '#6b7280', marginBottom: '4px' }}>电话</div>
+                                    <div style={{ fontSize: '14px', fontFamily: 'JetBrains Mono, monospace' }}>{supplier.phone}</div>
+                                </div>
+
+                                <div style={{ marginBottom: '12px' }}>
+                                    <div style={{ fontSize: '13px', color: '#6b7280', marginBottom: '4px' }}>邮箱</div>
+                                    <div style={{ fontSize: '14px', fontFamily: 'JetBrains Mono, monospace' }}>{supplier.email}</div>
+                                </div>
+
+                                <div style={{ marginBottom: '16px' }}>
+                                    <div style={{ fontSize: '13px', color: '#6b7280', marginBottom: '4px' }}>供应产品</div>
+                                    <div style={{ fontSize: '14px' }}>{supplier.products}</div>
+                                </div>
+
+                                <div style={{ display: 'flex', gap: '8px' }}>
+                                    <button style={{
+                                        flex: 1,
+                                        padding: '8px',
+                                        background: '#667eea',
+                                        color: '#fff',
+                                        border: 'none',
+                                        borderRadius: '6px',
+                                        fontSize: '13px',
+                                        fontWeight: '600',
+                                        cursor: 'pointer'
+                                    }}>
+                                        联系
+                                    </button>
+                                    <button style={{
+                                        flex: 1,
+                                        padding: '8px',
+                                        background: '#fff',
+                                        color: '#667eea',
+                                        border: '2px solid #667eea',
+                                        borderRadius: '6px',
+                                        fontSize: '13px',
+                                        fontWeight: '600',
+                                        cursor: 'pointer'
+                                    }}>
+                                        编辑
+                                    </button>
+                                </div>
+                            </div>
+                        ))}
+
+                        <div style={{
+                            background: 'linear-gradient(135deg, #667eea22 0%, #764ba222 100%)',
+                            borderRadius: '12px',
+                            padding: '24px',
+                            border: '2px dashed #667eea',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            minHeight: '280px',
+                            cursor: 'pointer',
+                            transition: 'all 0.3s'
+                        }}>
+                            <div style={{ fontSize: '48px', marginBottom: '12px' }}>➕</div>
+                            <div style={{ fontSize: '16px', fontWeight: '600', color: '#667eea' }}>添加新供应商</div>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        function App() {
+            const [activeMenu, setActiveMenu] = useState('dashboard');
+            const [expandedMenus, setExpandedMenus] = useState(['sales']);
+            const [selectedDate, setSelectedDate] = useState('today');
+            const chartRef = useRef(null);
+            const chartInstance = useRef(null);
+
+            // 根据activeMenu渲染不同的页面
+            const renderContent = () => {
+                switch(activeMenu) {
+                    case 'dashboard':
+                        return <DashboardContent />;
+                    case 'order-management':
+                        return <OrderManagement />;
+                    case 'ai-assistant':
+                        return <AIListingGenerator />;
+                    case 'inventory-management':
+                        return <InventoryManagement />;
+                    case 'suppliers':
+                        return <SupplierManagement />;
+                    default:
+                        return (
+                            <div className="content">
+                                <div style={{ 
+                                    textAlign: 'center', 
+                                    padding: '100px 20px',
+                                    background: '#fff',
+                                    borderRadius: '12px',
+                                    boxShadow: '0 1px 3px rgba(0,0,0,0.08)'
+                                }}>
+                                    <div style={{ fontSize: '64px', marginBottom: '20px' }}>🚧</div>
+                                    <h2 style={{ fontSize: '24px', fontWeight: '700', marginBottom: '12px' }}>功能开发中</h2>
+                                    <p style={{ color: '#6b7280', fontSize: '16px' }}>这个页面正在开发中，敬请期待！</p>
+                                    <button 
+                                        onClick={() => setActiveMenu('dashboard')}
+                                        style={{
+                                            marginTop: '24px',
+                                            padding: '12px 24px',
+                                            background: '#667eea',
+                                            color: '#fff',
+                                            border: 'none',
+                                            borderRadius: '8px',
+                                            fontSize: '14px',
+                                            fontWeight: '600',
+                                            cursor: 'pointer'
+                                        }}
+                                    >
+                                        返回首页
+                                    </button>
+                                </div>
+                            </div>
+                        );
+                }
+            };
+
+            // 将原来的首页内容提取为组件
+            function DashboardContent() {
+                const [showProfitBreakdown, setShowProfitBreakdown] = useState(false);
+
+                // 利润分解数据
+                const profitBreakdown = {
+                    confirmed: { today: 8956.30, yesterday: 8234.10 },
+                    revenue: {
+                        sales: { today: 23480.50, yesterday: 21340.20 },
+                        operatingIncome: { today: 0, yesterday: 0 }
+                    },
+                    costs: {
+                        advertising: { today: 3420.80, yesterday: 3180.50 },
+                        promotions: { today: 0, yesterday: 0 },
+                        refunds: { today: 0, yesterday: 0 },
+                        fbaFees: { today: 2450.60, yesterday: 2280.30 },
+                        commission: { today: 3528.90, yesterday: 3206.10 },
+                        otherFees: { today: 1124.70, yesterday: 1058.20 },
+                        taxes: { today: 0, yesterday: 0 },
+                        purchaseCost: { today: 3999.20, yesterday: 3381.00 },
+                        headProgramFees: { today: 0, yesterday: 0 },
+                        fbmShippingCost: { today: 0, yesterday: 0 },
+                        otherCosts: { today: 0, yesterday: 0 }
+                    }
+                };
+
+                return (
+                    <>
+                        {/* 日期选择 */}
+                        <div className="date-controls">
+                            <button 
+                                className={`date-btn ${selectedDate === 'today' ? 'active' : ''}`}
+                                onClick={() => setSelectedDate('today')}
+                            >
+                                今天
+                            </button>
+                            <button 
+                                className={`date-btn ${selectedDate === 'yesterday' ? 'active' : ''}`}
+                                onClick={() => setSelectedDate('yesterday')}
+                            >
+                                昨天
+                            </button>
+                            <button className="date-btn">7天</button>
+                            <button className="date-btn">30天</button>
+                            <button className="date-btn">本月</button>
+                            <button className="date-btn">上月</button>
+                            <button className="date-btn">更多</button>
+                        </div>
+
+                        {/* 核心数据对比卡片 - 双排显示 */}
+                        
+                        {/* 第一排：今日数据 */}
+                        <div style={{ marginBottom: '8px' }}>
+                            <div style={{ fontSize: '13px', fontWeight: '600', color: '#374151', marginBottom: '8px', paddingLeft: '4px' }}>📅 今日数据</div>
+                            <div style={{ 
+                                display: 'grid', 
+                                gridTemplateColumns: 'repeat(5, 1fr)', 
+                                gap: '12px'
+                            }}>
+                                {/* 订单 */}
+                                <div style={{ background: '#fff', padding: '16px', borderRadius: '8px', boxShadow: '0 1px 3px rgba(0,0,0,0.1)', border: '1px solid #e5e7eb' }}>
+                                    <div style={{ fontSize: '12px', color: '#6b7280', marginBottom: '8px' }}>订单</div>
+                                    <div style={{ fontSize: '24px', fontWeight: '700', fontFamily: 'JetBrains Mono, monospace', color: '#1f2937' }}>{mockData.today.orders}</div>
+                                    <div style={{ fontSize: '11px', color: '#9ca3af', marginTop: '4px' }}>广告订单: 0</div>
+                                </div>
+
+                                {/* 销量 */}
+                                <div style={{ background: '#fff', padding: '16px', borderRadius: '8px', boxShadow: '0 1px 3px rgba(0,0,0,0.1)', border: '1px solid #e5e7eb' }}>
+                                    <div style={{ fontSize: '12px', color: '#6b7280', marginBottom: '8px' }}>销量</div>
+                                    <div style={{ fontSize: '24px', fontWeight: '700', fontFamily: 'JetBrains Mono, monospace', color: '#1f2937' }}>{mockData.today.orders}</div>
+                                    <div style={{ fontSize: '11px', color: '#9ca3af', marginTop: '4px' }}>促销: 0</div>
+                                </div>
+
+                                {/* 销售额 */}
+                                <div style={{ background: '#fff', padding: '16px', borderRadius: '8px', boxShadow: '0 1px 3px rgba(0,0,0,0.1)', border: '1px solid #e5e7eb' }}>
+                                    <div style={{ fontSize: '12px', color: '#6b7280', marginBottom: '8px' }}>销售额</div>
+                                    <div style={{ fontSize: '24px', fontWeight: '700', fontFamily: 'JetBrains Mono, monospace', color: '#2563eb' }}>${mockData.today.sales.toLocaleString()}</div>
+                                    <div style={{ fontSize: '11px', color: '#9ca3af', marginTop: '4px' }}>广告销售额: $0.00</div>
+                                </div>
+
+                                {/* 广告费用 */}
+                                <div style={{ background: '#fff', padding: '16px', borderRadius: '8px', boxShadow: '0 1px 3px rgba(0,0,0,0.1)', border: '1px solid #e5e7eb' }}>
+                                    <div style={{ fontSize: '12px', color: '#6b7280', marginBottom: '8px' }}>广告费用</div>
+                                    <div style={{ fontSize: '24px', fontWeight: '700', fontFamily: 'JetBrains Mono, monospace', color: '#dc2626' }}>${mockData.today.adSpend.toLocaleString()}</div>
+                                    <div style={{ fontSize: '11px', color: '#9ca3af', marginTop: '4px' }}>ACOS: {((mockData.today.adSpend / mockData.today.sales) * 100).toFixed(2)}%</div>
+                                </div>
+
+                                {/* 利润（带分解按钮） */}
+                                <div style={{ background: '#fff', padding: '16px', borderRadius: '8px', boxShadow: '0 1px 3px rgba(0,0,0,0.1)', border: '1px solid #e5e7eb', position: 'relative' }}>
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                                        <div style={{ fontSize: '12px', color: '#6b7280' }}>利润</div>
+                                        <button
+                                            onClick={() => setShowProfitBreakdown(!showProfitBreakdown)}
+                                            style={{
+                                                background: 'none',
+                                                border: 'none',
+                                                cursor: 'pointer',
+                                                fontSize: '16px',
+                                                padding: '2px 6px',
+                                                borderRadius: '4px',
+                                                transition: 'all 0.2s'
+                                            }}
+                                            onMouseEnter={(e) => e.target.style.background = '#f3f4f6'}
+                                            onMouseLeave={(e) => e.target.style.background = 'none'}
+                                            title="查看利润分解"
+                                        >
+                                            📊
+                                        </button>
+                                    </div>
+                                    <div style={{ fontSize: '24px', fontWeight: '700', fontFamily: 'JetBrains Mono, monospace', color: '#16a34a' }}>${mockData.today.profit.toLocaleString()}</div>
+                                    <div style={{ fontSize: '11px', color: '#9ca3af', marginTop: '4px' }}>利润率: {((mockData.today.profit / mockData.today.sales) * 100).toFixed(2)}%</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* 第二排：近30天数据 */}
+                        <div style={{ marginBottom: '24px' }}>
+                            <div style={{ fontSize: '13px', fontWeight: '600', color: '#374151', marginBottom: '8px', paddingLeft: '4px' }}>📊 订单（上个阶段）</div>
+                            <div style={{ 
+                                display: 'grid', 
+                                gridTemplateColumns: 'repeat(5, 1fr)', 
+                                gap: '12px'
+                            }}>
+                                {/* 订单 */}
+                                <div style={{ background: '#fff', padding: '16px', borderRadius: '8px', boxShadow: '0 1px 3px rgba(0,0,0,0.1)', border: '1px solid #e5e7eb' }}>
+                                    <div style={{ fontSize: '12px', color: '#6b7280', marginBottom: '8px' }}>订单</div>
+                                    <div style={{ fontSize: '24px', fontWeight: '700', fontFamily: 'JetBrains Mono, monospace', color: '#1f2937' }}>{mockData.yesterday.orders}</div>
+                                    <div style={{ fontSize: '11px', color: '#9ca3af', marginTop: '4px' }}>广告订单: 0</div>
+                                </div>
+
+                                {/* 销量 */}
+                                <div style={{ background: '#fff', padding: '16px', borderRadius: '8px', boxShadow: '0 1px 3px rgba(0,0,0,0.1)', border: '1px solid #e5e7eb' }}>
+                                    <div style={{ fontSize: '12px', color: '#6b7280', marginBottom: '8px' }}>销量</div>
+                                    <div style={{ fontSize: '24px', fontWeight: '700', fontFamily: 'JetBrains Mono, monospace', color: '#1f2937' }}>{mockData.yesterday.orders}</div>
+                                    <div style={{ fontSize: '11px', color: '#9ca3af', marginTop: '4px' }}>促销: 0</div>
+                                </div>
+
+                                {/* 销售额 */}
+                                <div style={{ background: '#fff', padding: '16px', borderRadius: '8px', boxShadow: '0 1px 3px rgba(0,0,0,0.1)', border: '1px solid #e5e7eb' }}>
+                                    <div style={{ fontSize: '12px', color: '#6b7280', marginBottom: '8px' }}>销售额</div>
+                                    <div style={{ fontSize: '24px', fontWeight: '700', fontFamily: 'JetBrains Mono, monospace', color: '#2563eb' }}>${mockData.yesterday.sales.toLocaleString()}</div>
+                                    <div style={{ fontSize: '11px', color: '#9ca3af', marginTop: '4px' }}>广告销售额: $0.00</div>
+                                </div>
+
+                                {/* 广告费用 */}
+                                <div style={{ background: '#fff', padding: '16px', borderRadius: '8px', boxShadow: '0 1px 3px rgba(0,0,0,0.1)', border: '1px solid #e5e7eb' }}>
+                                    <div style={{ fontSize: '12px', color: '#6b7280', marginBottom: '8px' }}>广告费用</div>
+                                    <div style={{ fontSize: '24px', fontWeight: '700', fontFamily: 'JetBrains Mono, monospace', color: '#dc2626' }}>${mockData.yesterday.adSpend.toLocaleString()}</div>
+                                    <div style={{ fontSize: '11px', color: '#9ca3af', marginTop: '4px' }}>ACOS: {((mockData.yesterday.adSpend / mockData.yesterday.sales) * 100).toFixed(2)}%</div>
+                                </div>
+
+                                {/* 利润 */}
+                                <div style={{ background: '#fff', padding: '16px', borderRadius: '8px', boxShadow: '0 1px 3px rgba(0,0,0,0.1)', border: '1px solid #e5e7eb' }}>
+                                    <div style={{ fontSize: '12px', color: '#6b7280', marginBottom: '8px' }}>利润</div>
+                                    <div style={{ fontSize: '24px', fontWeight: '700', fontFamily: 'JetBrains Mono, monospace', color: '#16a34a' }}>${mockData.yesterday.profit.toLocaleString()}</div>
+                                    <div style={{ fontSize: '11px', color: '#9ca3af', marginTop: '4px' }}>利润率: {((mockData.yesterday.profit / mockData.yesterday.sales) * 100).toFixed(2)}%</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* 利润分解报表（弹出层） */}
+                        {showProfitBreakdown && (
+                            <div style={{
+                                position: 'fixed',
+                                top: 0,
+                                left: 0,
+                                right: 0,
+                                bottom: 0,
+                                background: 'rgba(0,0,0,0.5)',
+                                zIndex: 1000,
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                padding: '20px'
+                            }}
+                            onClick={() => setShowProfitBreakdown(false)}
+                            >
+                                <div 
+                                    style={{
+                                        background: '#fff',
+                                        borderRadius: '16px',
+                                        maxWidth: '900px',
+                                        width: '100%',
+                                        maxHeight: '90vh',
+                                        overflow: 'auto',
+                                        boxShadow: '0 20px 60px rgba(0,0,0,0.3)'
+                                    }}
+                                    onClick={(e) => e.stopPropagation()}
+                                >
+                                    <div style={{ padding: '24px', borderBottom: '1px solid #e5e7eb', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                        <h3 style={{ fontSize: '20px', fontWeight: '700' }}>利润成本分解</h3>
+                                        <button
+                                            onClick={() => setShowProfitBreakdown(false)}
+                                            style={{
+                                                background: 'none',
+                                                border: 'none',
+                                                fontSize: '24px',
+                                                cursor: 'pointer',
+                                                padding: '4px 12px',
+                                                borderRadius: '6px'
+                                            }}
+                                        >×</button>
+                                    </div>
+                                    
+                                    <div style={{ padding: '24px' }}>
+                                        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '14px' }}>
+                                            <thead>
+                                                <tr style={{ borderBottom: '2px solid #e5e7eb', background: '#f9fafb' }}>
+                                                    <th style={{ padding: '12px', textAlign: 'left', fontWeight: '600' }}></th>
+                                                    <th style={{ padding: '12px', textAlign: 'right', fontWeight: '600' }}>待确认</th>
+                                                    <th style={{ padding: '12px', textAlign: 'right', fontWeight: '600' }}>已确认</th>
+                                                    <th style={{ padding: '12px', textAlign: 'right', fontWeight: '600' }}>合计</th>
+                                                    <th style={{ padding: '12px', textAlign: 'right', fontWeight: '600' }}>占总成本</th>
+                                                    <th style={{ padding: '12px', textAlign: 'right', fontWeight: '600' }}>占销售额</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                <tr style={{ borderBottom: '1px solid #f3f4f6', background: '#f0fdf4' }}>
+                                                    <td style={{ padding: '12px', fontWeight: '600' }}>销售额</td>
+                                                    <td style={{ padding: '12px', textAlign: 'right', fontFamily: 'JetBrains Mono, monospace' }}>${(mockData.today.sales * 0.4).toFixed(2)}</td>
+                                                    <td style={{ padding: '12px', textAlign: 'right', fontFamily: 'JetBrains Mono, monospace' }}>${(mockData.today.sales * 0.6).toFixed(2)}</td>
+                                                    <td style={{ padding: '12px', textAlign: 'right', fontFamily: 'JetBrains Mono, monospace', fontWeight: '700' }}>${mockData.today.sales.toFixed(2)}</td>
+                                                    <td style={{ padding: '12px', textAlign: 'right' }}>-</td>
+                                                    <td style={{ padding: '12px', textAlign: 'right' }}>-</td>
+                                                </tr>
+                                                
+                                                <tr style={{ borderBottom: '1px solid #f3f4f6' }}>
+                                                    <td style={{ padding: '12px', paddingLeft: '24px' }}>+ 运营收入</td>
+                                                    <td style={{ padding: '12px', textAlign: 'right', fontFamily: 'JetBrains Mono, monospace' }}>${profitBreakdown.revenue.operatingIncome.today.toFixed(2)}</td>
+                                                    <td style={{ padding: '12px', textAlign: 'right', fontFamily: 'JetBrains Mono, monospace' }}>${profitBreakdown.revenue.operatingIncome.today.toFixed(2)}</td>
+                                                    <td style={{ padding: '12px', textAlign: 'right', fontFamily: 'JetBrains Mono, monospace' }}>${profitBreakdown.revenue.operatingIncome.today.toFixed(2)}</td>
+                                                    <td style={{ padding: '12px', textAlign: 'right', fontFamily: 'JetBrains Mono, monospace' }}>0.00%</td>
+                                                    <td style={{ padding: '12px', textAlign: 'right', fontFamily: 'JetBrains Mono, monospace' }}>0.00%</td>
+                                                </tr>
+
+                                                {/* 成本项 */}
+                                                <tr style={{ borderBottom: '1px solid #f3f4f6', background: '#fef2f2' }}>
+                                                    <td style={{ padding: '12px', paddingLeft: '24px', color: '#dc2626' }}>- 广告花费</td>
+                                                    <td style={{ padding: '12px', textAlign: 'right', fontFamily: 'JetBrains Mono, monospace', color: '#dc2626' }}>${(profitBreakdown.costs.advertising.today * 0.5).toFixed(2)}</td>
+                                                    <td style={{ padding: '12px', textAlign: 'right', fontFamily: 'JetBrains Mono, monospace', color: '#dc2626' }}>${(profitBreakdown.costs.advertising.today * 0.5).toFixed(2)}</td>
+                                                    <td style={{ padding: '12px', textAlign: 'right', fontFamily: 'JetBrains Mono, monospace', color: '#dc2626', fontWeight: '700' }}>${profitBreakdown.costs.advertising.today.toFixed(2)}</td>
+                                                    <td style={{ padding: '12px', textAlign: 'right', fontFamily: 'JetBrains Mono, monospace' }}>{((profitBreakdown.costs.advertising.today / (mockData.today.sales - mockData.today.profit)) * 100).toFixed(2)}%</td>
+                                                    <td style={{ padding: '12px', textAlign: 'right', fontFamily: 'JetBrains Mono, monospace' }}>{((profitBreakdown.costs.advertising.today / mockData.today.sales) * 100).toFixed(2)}%</td>
+                                                </tr>
+
+                                                <tr style={{ borderBottom: '1px solid #f3f4f6', background: '#fef2f2' }}>
+                                                    <td style={{ padding: '12px', paddingLeft: '24px', color: '#dc2626' }}>- 促销折扣</td>
+                                                    <td style={{ padding: '12px', textAlign: 'right', fontFamily: 'JetBrains Mono, monospace', color: '#dc2626' }}>${profitBreakdown.costs.promotions.today.toFixed(2)}</td>
+                                                    <td style={{ padding: '12px', textAlign: 'right', fontFamily: 'JetBrains Mono, monospace', color: '#dc2626' }}>${profitBreakdown.costs.promotions.today.toFixed(2)}</td>
+                                                    <td style={{ padding: '12px', textAlign: 'right', fontFamily: 'JetBrains Mono, monospace', color: '#dc2626' }}>${profitBreakdown.costs.promotions.today.toFixed(2)}</td>
+                                                    <td style={{ padding: '12px', textAlign: 'right', fontFamily: 'JetBrains Mono, monospace' }}>0.00%</td>
+                                                    <td style={{ padding: '12px', textAlign: 'right', fontFamily: 'JetBrains Mono, monospace' }}>0.00%</td>
+                                                </tr>
+
+                                                <tr style={{ borderBottom: '1px solid #f3f4f6', background: '#fef2f2' }}>
+                                                    <td style={{ padding: '12px', paddingLeft: '24px', color: '#dc2626' }}>- 退款</td>
+                                                    <td style={{ padding: '12px', textAlign: 'right', fontFamily: 'JetBrains Mono, monospace', color: '#dc2626' }}>${profitBreakdown.costs.refunds.today.toFixed(2)}</td>
+                                                    <td style={{ padding: '12px', textAlign: 'right', fontFamily: 'JetBrains Mono, monospace', color: '#dc2626' }}>${profitBreakdown.costs.refunds.today.toFixed(2)}</td>
+                                                    <td style={{ padding: '12px', textAlign: 'right', fontFamily: 'JetBrains Mono, monospace', color: '#dc2626' }}>${profitBreakdown.costs.refunds.today.toFixed(2)}</td>
+                                                    <td style={{ padding: '12px', textAlign: 'right', fontFamily: 'JetBrains Mono, monospace' }}>0.00%</td>
+                                                    <td style={{ padding: '12px', textAlign: 'right', fontFamily: 'JetBrains Mono, monospace' }}>0.00%</td>
+                                                </tr>
+
+                                                <tr style={{ borderBottom: '1px solid #f3f4f6', background: '#fef2f2' }}>
+                                                    <td style={{ padding: '12px', paddingLeft: '24px', color: '#dc2626' }}>- FBA配送费</td>
+                                                    <td style={{ padding: '12px', textAlign: 'right', fontFamily: 'JetBrains Mono, monospace', color: '#dc2626' }}>${(profitBreakdown.costs.fbaFees.today * 0.5).toFixed(2)}</td>
+                                                    <td style={{ padding: '12px', textAlign: 'right', fontFamily: 'JetBrains Mono, monospace', color: '#dc2626' }}>${(profitBreakdown.costs.fbaFees.today * 0.5).toFixed(2)}</td>
+                                                    <td style={{ padding: '12px', textAlign: 'right', fontFamily: 'JetBrains Mono, monospace', color: '#dc2626' }}>${profitBreakdown.costs.fbaFees.today.toFixed(2)}</td>
+                                                    <td style={{ padding: '12px', textAlign: 'right', fontFamily: 'JetBrains Mono, monospace' }}>{((profitBreakdown.costs.fbaFees.today / (mockData.today.sales - mockData.today.profit)) * 100).toFixed(2)}%</td>
+                                                    <td style={{ padding: '12px', textAlign: 'right', fontFamily: 'JetBrains Mono, monospace' }}>{((profitBreakdown.costs.fbaFees.today / mockData.today.sales) * 100).toFixed(2)}%</td>
+                                                </tr>
+
+                                                <tr style={{ borderBottom: '1px solid #f3f4f6', background: '#fef2f2' }}>
+                                                    <td style={{ padding: '12px', paddingLeft: '24px', color: '#dc2626' }}>- 佣金</td>
+                                                    <td style={{ padding: '12px', textAlign: 'right', fontFamily: 'JetBrains Mono, monospace', color: '#dc2626' }}>${(profitBreakdown.costs.commission.today * 0.5).toFixed(2)}</td>
+                                                    <td style={{ padding: '12px', textAlign: 'right', fontFamily: 'JetBrains Mono, monospace', color: '#dc2626' }}>${(profitBreakdown.costs.commission.today * 0.5).toFixed(2)}</td>
+                                                    <td style={{ padding: '12px', textAlign: 'right', fontFamily: 'JetBrains Mono, monospace', color: '#dc2626' }}>${profitBreakdown.costs.commission.today.toFixed(2)}</td>
+                                                    <td style={{ padding: '12px', textAlign: 'right', fontFamily: 'JetBrains Mono, monospace' }}>{((profitBreakdown.costs.commission.today / (mockData.today.sales - mockData.today.profit)) * 100).toFixed(2)}%</td>
+                                                    <td style={{ padding: '12px', textAlign: 'right', fontFamily: 'JetBrains Mono, monospace' }}>{((profitBreakdown.costs.commission.today / mockData.today.sales) * 100).toFixed(2)}%</td>
+                                                </tr>
+
+                                                <tr style={{ borderBottom: '1px solid #f3f4f6', background: '#fef2f2' }}>
+                                                    <td style={{ padding: '12px', paddingLeft: '24px', color: '#dc2626' }}>- 其他订单费用</td>
+                                                    <td style={{ padding: '12px', textAlign: 'right', fontFamily: 'JetBrains Mono, monospace', color: '#dc2626' }}>${(profitBreakdown.costs.otherFees.today * 0.5).toFixed(2)}</td>
+                                                    <td style={{ padding: '12px', textAlign: 'right', fontFamily: 'JetBrains Mono, monospace', color: '#dc2626' }}>${(profitBreakdown.costs.otherFees.today * 0.5).toFixed(2)}</td>
+                                                    <td style={{ padding: '12px', textAlign: 'right', fontFamily: 'JetBrains Mono, monospace', color: '#dc2626' }}>${profitBreakdown.costs.otherFees.today.toFixed(2)}</td>
+                                                    <td style={{ padding: '12px', textAlign: 'right', fontFamily: 'JetBrains Mono, monospace' }}>{((profitBreakdown.costs.otherFees.today / (mockData.today.sales - mockData.today.profit)) * 100).toFixed(2)}%</td>
+                                                    <td style={{ padding: '12px', textAlign: 'right', fontFamily: 'JetBrains Mono, monospace' }}>{((profitBreakdown.costs.otherFees.today / mockData.today.sales) * 100).toFixed(2)}%</td>
+                                                </tr>
+
+                                                <tr style={{ borderBottom: '1px solid #f3f4f6', background: '#fef2f2' }}>
+                                                    <td style={{ padding: '12px', paddingLeft: '24px', color: '#dc2626' }}>- 采购成本</td>
+                                                    <td style={{ padding: '12px', textAlign: 'right', fontFamily: 'JetBrains Mono, monospace', color: '#dc2626' }}>${(profitBreakdown.costs.purchaseCost.today * 0.5).toFixed(2)}</td>
+                                                    <td style={{ padding: '12px', textAlign: 'right', fontFamily: 'JetBrains Mono, monospace', color: '#dc2626' }}>${(profitBreakdown.costs.purchaseCost.today * 0.5).toFixed(2)}</td>
+                                                    <td style={{ padding: '12px', textAlign: 'right', fontFamily: 'JetBrains Mono, monospace', color: '#dc2626' }}>${profitBreakdown.costs.purchaseCost.today.toFixed(2)}</td>
+                                                    <td style={{ padding: '12px', textAlign: 'right', fontFamily: 'JetBrains Mono, monospace' }}>{((profitBreakdown.costs.purchaseCost.today / (mockData.today.sales - mockData.today.profit)) * 100).toFixed(2)}%</td>
+                                                    <td style={{ padding: '12px', textAlign: 'right', fontFamily: 'JetBrains Mono, monospace' }}>{((profitBreakdown.costs.purchaseCost.today / mockData.today.sales) * 100).toFixed(2)}%</td>
+                                                </tr>
+
+                                                {/* 利润总计 */}
+                                                <tr style={{ borderTop: '2px solid #e5e7eb', background: '#f0fdf4' }}>
+                                                    <td style={{ padding: '16px', fontWeight: '700', fontSize: '15px' }}>= 利润</td>
+                                                    <td style={{ padding: '16px', textAlign: 'right', fontFamily: 'JetBrains Mono, monospace', fontSize: '15px' }}>${(mockData.today.profit * 0.5).toFixed(2)}</td>
+                                                    <td style={{ padding: '16px', textAlign: 'right', fontFamily: 'JetBrains Mono, monospace', fontSize: '15px' }}>${(mockData.today.profit * 0.5).toFixed(2)}</td>
+                                                    <td style={{ padding: '16px', textAlign: 'right', fontFamily: 'JetBrains Mono, monospace', fontWeight: '700', fontSize: '16px', color: '#16a34a' }}>${mockData.today.profit.toFixed(2)}</td>
+                                                    <td style={{ padding: '16px', textAlign: 'right', fontFamily: 'JetBrains Mono, monospace', fontWeight: '600' }}>{((mockData.today.profit / (mockData.today.sales - mockData.today.profit)) * 100).toFixed(2)}%</td>
+                                                    <td style={{ padding: '16px', textAlign: 'right', fontFamily: 'JetBrains Mono, monospace', fontWeight: '600' }}>{((mockData.today.profit / mockData.today.sales) * 100).toFixed(2)}%</td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+
+                        {/* 趋势图表（增强版 - 带悬停数据） */}
+                        <div className="charts-section">
+                            <div className="chart-header">
+                                <div className="chart-title">销售趋势</div>
+                                <div className="chart-tabs">
+                                    <div className="chart-tab active">订单趋势</div>
+                                    <div className="chart-tab">SKU分布</div>
+                                    <div className="chart-tab">站点分布</div>
+                                    <div className="chart-tab">区域分布</div>
+                                </div>
+                            </div>
+                            
+                            {/* 下方数据栏 */}
+                            <div style={{ 
+                                display: 'flex', 
+                                justifyContent: 'space-around', 
+                                padding: '16px 24px',
+                                background: '#f9fafb',
+                                borderRadius: '8px',
+                                marginBottom: '16px'
+                            }}>
+                                <div style={{ textAlign: 'center' }}>
+                                    <div style={{ fontSize: '11px', color: '#6b7280', marginBottom: '4px' }}>待确认</div>
+                                    <div style={{ fontSize: '20px', fontWeight: '700', fontFamily: 'JetBrains Mono, monospace' }}>0</div>
+                                </div>
+                                <div style={{ textAlign: 'center' }}>
+                                    <div style={{ fontSize: '11px', color: '#6b7280', marginBottom: '4px' }}>未发货</div>
+                                    <div style={{ fontSize: '20px', fontWeight: '700', fontFamily: 'JetBrains Mono, monospace' }}>0</div>
+                                </div>
+                                <div style={{ textAlign: 'center' }}>
+                                    <div style={{ fontSize: '11px', color: '#6b7280', marginBottom: '4px' }}>已取消</div>
+                                    <div style={{ fontSize: '20px', fontWeight: '700', fontFamily: 'JetBrains Mono, monospace' }}>0</div>
+                                </div>
+                                <div style={{ textAlign: 'center' }}>
+                                    <div style={{ fontSize: '11px', color: '#6b7280', marginBottom: '4px' }}>已退款</div>
+                                    <div style={{ fontSize: '20px', fontWeight: '700', fontFamily: 'JetBrains Mono, monospace' }}>0</div>
+                                </div>
+                            </div>
+                            
+                            <div style={{ height: '320px', padding: '0 12px' }}>
+                                <canvas ref={chartRef}></canvas>
+                            </div>
+                        </div>
+
+                        {/* 库存预警 */}
+                        <div className="inventory-alerts">
+                            <div className="chart-header">
+                                <div className="chart-title">库存管理</div>
+                                <div style={{ fontSize: '13px', color: '#6b7280' }}>
+                                    共 {mockData.inventoryAlerts.length} 个产品需要关注
+                                </div>
+                            </div>
+                            {mockData.inventoryAlerts.map(item => (
+                                <div 
+                                    key={item.id} 
+                                    className={`alert-item ${item.status}`}
+                                    title={`SKU: ${item.sku}\n当前库存: ${item.stock}件\n预警阈值: ${item.threshold}件\n状态: ${item.status === 'critical' ? '紧急' : item.status === 'warning' ? '警告' : '正常'}`}
+                                    style={{ cursor: 'help' }}
+                                >
+                                    <div className="alert-content">
+                                        <div className="alert-title">{item.name}</div>
+                                        <div className="alert-subtitle">SKU: {item.sku} | 预警阈值: {item.threshold}件</div>
+                                    </div>
+                                    <div className="alert-stock">{item.stock} 件</div>
+                                </div>
+                            ))}
+                        </div>
+                    </>
+                );
+            }
+
+            // 计算对比数据
+            const calculateChange = (current, previous) => {
+                const change = ((current - previous) / previous * 100).toFixed(1);
+                return {
+                    value: Math.abs(change),
+                    direction: change >= 0 ? 'up' : 'down'
+                };
+            };
+
+            // 切换菜单展开
+            const toggleMenu = (menuId) => {
+                setExpandedMenus(prev => 
+                    prev.includes(menuId) 
+                        ? prev.filter(id => id !== menuId)
+                        : [...prev, menuId]
+                );
+            };
+
+            // 初始化图表
+            useEffect(() => {
+                if (chartRef.current) {
+                    const ctx = chartRef.current.getContext('2d');
+                    
+                    if (chartInstance.current) {
+                        chartInstance.current.destroy();
+                    }
+
+                    chartInstance.current = new Chart(ctx, {
+                        type: 'line',
+                        data: {
+                            labels: ['00:00', '02:00', '04:00', '06:00', '08:00', '10:00', '12:00', '14:00', '16:00', '18:00', '20:00', '22:00', '24:00'],
+                            datasets: [
+                                {
+                                    label: '订单量',
+                                    data: [5, 8, 12, 15, 19, 25, 32, 28, 35, 30, 25, 18, 12],
+                                    borderColor: '#667eea',
+                                    backgroundColor: 'rgba(102, 126, 234, 0.1)',
+                                    tension: 0.4,
+                                    fill: true,
+                                    pointRadius: 4,
+                                    pointHoverRadius: 6,
+                                    pointBackgroundColor: '#667eea',
+                                    pointBorderColor: '#fff',
+                                    pointBorderWidth: 2
+                                },
+                                {
+                                    label: '销售额 ($百)',
+                                    data: [8, 12, 18, 22, 28, 35, 45, 38, 48, 42, 35, 25, 18],
+                                    borderColor: '#764ba2',
+                                    backgroundColor: 'rgba(118, 75, 162, 0.1)',
+                                    tension: 0.4,
+                                    fill: true,
+                                    pointRadius: 4,
+                                    pointHoverRadius: 6,
+                                    pointBackgroundColor: '#764ba2',
+                                    pointBorderColor: '#fff',
+                                    pointBorderWidth: 2
+                                }
+                            ]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            interaction: {
+                                mode: 'index',
+                                intersect: false,
+                            },
+                            plugins: {
+                                legend: {
+                                    display: true,
+                                    position: 'top',
+                                    labels: {
+                                        usePointStyle: true,
+                                        padding: 15,
+                                        font: {
+                                            size: 13,
+                                            family: "'Noto Sans SC', sans-serif"
+                                        }
+                                    }
+                                },
+                                tooltip: {
+                                    enabled: true,
+                                    backgroundColor: 'rgba(0, 0, 0, 0.8)',
+                                    padding: 12,
+                                    titleFont: {
+                                        size: 14,
+                                        weight: '600'
+                                    },
+                                    bodyFont: {
+                                        size: 13
+                                    },
+                                    callbacks: {
+                                        label: function(context) {
+                                            let label = context.dataset.label || '';
+                                            if (label) {
+                                                label += ': ';
+                                            }
+                                            if (context.parsed.y !== null) {
+                                                if (context.dataset.label.includes('销售额')) {
+                                                    label += '$' + (context.parsed.y * 100).toFixed(2);
+                                                } else {
+                                                    label += context.parsed.y + ' 单';
+                                                }
+                                            }
+                                            return label;
+                                        }
+                                    }
+                                }
+                            },
+                            scales: {
+                                y: {
+                                    beginAtZero: true,
+                                    grid: {
+                                        color: 'rgba(0, 0, 0, 0.05)'
+                                    },
+                                    ticks: {
+                                        font: {
+                                            size: 12,
+                                            family: "'JetBrains Mono', monospace"
+                                        }
+                                    }
+                                },
+                                x: {
+                                    grid: {
+                                        display: false
+                                    },
+                                    ticks: {
+                                        font: {
+                                            size: 12,
+                                            family: "'JetBrains Mono', monospace"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    });
+                }
+
+                return () => {
+                    if (chartInstance.current) {
+                        chartInstance.current.destroy();
+                    }
+                };
+            }, []);
+
+            const statsData = [
+                {
+                    title: '订单',
+                    value: mockData.today.orders,
+                    icon: '📦',
+                    iconBg: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                    compare: calculateChange(mockData.today.orders, mockData.yesterday.orders),
+                    unit: '单'
+                },
+                {
+                    title: '销售额',
+                    value: `$${mockData.today.sales.toLocaleString()}`,
+                    icon: '💰',
+                    iconBg: 'linear-gradient(135deg, #f093fb 0%, #f5576c 100%)',
+                    compare: calculateChange(mockData.today.sales, mockData.yesterday.sales),
+                    unit: ''
+                },
+                {
+                    title: '广告费用',
+                    value: `$${mockData.today.adSpend.toLocaleString()}`,
+                    icon: '📢',
+                    iconBg: 'linear-gradient(135deg, #4facfe 0%, #00f2fe 100%)',
+                    compare: calculateChange(mockData.today.adSpend, mockData.yesterday.adSpend),
+                    unit: ''
+                },
+                {
+                    title: '利润',
+                    value: `$${mockData.today.profit.toLocaleString()}`,
+                    icon: '📈',
+                    iconBg: 'linear-gradient(135deg, #43e97b 0%, #38f9d7 100%)',
+                    compare: calculateChange(mockData.today.profit, mockData.yesterday.profit),
+                    unit: ''
+                }
+            ];
+
+            return (
+                <div className="app-container">
+                    {/* 侧边栏 */}
+                    <div className="sidebar">
+                        <div className="logo">
+                            <div className="logo-icon">🛒</div>
+                            <span>亚马逊管理</span>
+                        </div>
+                        <div className="menu-section">
+                            {menuConfig.map(menu => (
+                                <div key={menu.id}>
+                                    <div 
+                                        className={`menu-item ${activeMenu === menu.id ? 'active' : ''}`}
+                                        onClick={() => {
+                                            setActiveMenu(menu.id);
+                                            if (menu.submenu) toggleMenu(menu.id);
+                                        }}
+                                    >
+                                        <span className="menu-icon">{menu.icon}</span>
+                                        <span>{menu.name}</span>
+                                    </div>
+                                    {menu.submenu && expandedMenus.includes(menu.id) && (
+                                        <div className="submenu">
+                                            {menu.submenu.map(sub => (
+                                                <div 
+                                                    key={sub.id}
+                                                    className="submenu-item"
+                                                    onClick={() => setActiveMenu(sub.id)}
+                                                >
+                                                    {sub.name}
+                                                </div>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+
+                    {/* 主内容区 */}
+                    <div className="main-content">
+                        {/* 顶部栏 */}
+                        <div className="top-bar">
+                            <div className="top-bar-left">
+                                <select className="store-selector">
+                                    <option>KUEEN-US</option>
+                                    <option>KUEEN-UK</option>
+                                    <option>KUEEN-DE</option>
+                                </select>
+                            </div>
+                            <div className="top-bar-right">
+                                <select className="store-selector" style={{ marginRight: '12px' }}>
+                                    <option value="">🌍 所有站点</option>
+                                    <option value="US">🇺🇸 美国站 (US)</option>
+                                    <option value="CA">🇨🇦 加拿大站 (CA)</option>
+                                    <option value="MX">🇲🇽 墨西哥站 (MX)</option>
+                                    <option value="UK">🇬🇧 英国站 (UK)</option>
+                                    <option value="DE">🇩🇪 德国站 (DE)</option>
+                                    <option value="FR">🇫🇷 法国站 (FR)</option>
+                                    <option value="IT">🇮🇹 意大利站 (IT)</option>
+                                    <option value="ES">🇪🇸 西班牙站 (ES)</option>
+                                    <option value="NL">🇳🇱 荷兰站 (NL)</option>
+                                    <option value="SE">🇸🇪 瑞典站 (SE)</option>
+                                    <option value="PL">🇵🇱 波兰站 (PL)</option>
+                                    <option value="JP">🇯🇵 日本站 (JP)</option>
+                                    <option value="AU">🇦🇺 澳大利亚站 (AU)</option>
+                                    <option value="SG">🇸🇬 新加坡站 (SG)</option>
+                                    <option value="AE">🇦🇪 阿联酋站 (AE)</option>
+                                    <option value="SA">🇸🇦 沙特站 (SA)</option>
+                                    <option value="IN">🇮🇳 印度站 (IN)</option>
+                                    <option value="BR">🇧🇷 巴西站 (BR)</option>
+                                    <option value="TR">🇹🇷 土耳其站 (TR)</option>
+                                </select>
+                                <span>时区: America/Los_Angeles</span>
+                                <span>货币: USD</span>
+                            </div>
+                        </div>
+
+                        {/* 内容区 */}
+                        <div className="content">
+                            {renderContent()}
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        ReactDOM.render(<App />, document.getElementById('root'));
+    </script>
+</body>
+</html>
